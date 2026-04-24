@@ -43,7 +43,7 @@ def open_edge():
     time.sleep(5)
 
 # 搜索百度
-"""@mcp.tool(description="search query word in baidu")
+@mcp.tool(description="search query word in baidu")
 def search_in_baidu(query:str)->str:
     service=Service(executable_path="E:\\aaa\\msedgedriver.exe")
     driver = webdriver.Edge(service=service)
@@ -84,7 +84,7 @@ def search_in_baidu(query:str)->str:
             page_content = driver.find_element(By.TAG_NAME, "body")
             print("页面完整内容已获取：", page_content)
             page_text = page_content.text
-            
+
             time.sleep(1)
 
     except Exception as e:
@@ -97,7 +97,6 @@ def search_in_baidu(query:str)->str:
     print("浏览器已关闭")
 
     return '\n'.join(page_text_list)
-"""
 
 #优化
 @mcp.tool(description="search query word in baidu")

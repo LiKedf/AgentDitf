@@ -16,7 +16,6 @@ from app.tools.vm_tools import get_stdio_vm_tools
 from app.tools.file_tools import file_tools
 
 
-
 async def run_agent():
 
     shell = await get_stdio_terminal_tools()
@@ -43,7 +42,8 @@ async def run_agent():
         model=llm_qwen,
         tools=tool,
         system_prompt="你是一个专业的编程专家，负责根据research_agent的设计方案或执行进行代码相关的文件操作，对用户问题进行调用工具进行处理和回答用户问到"
-                      "1、运行项目的相关问题你就打开终端使用powershell_tools工具进行操作",
+                      "1、运行项目的相关问题你就打开终端使用powershell_tools工具进行操作"
+                      "2、如果用户问题与项目相关，你就打开项目目录进行操作",
         name="编程智能体"   # 新增 name
     )
     # 5. 路由/主管智能体
