@@ -1,0 +1,10 @@
+collection_name: agent
+prompt_path: chroma_db
+k: 3
+data_path: data
+md5_path: md5.txt
+allow_duplicate_file_type: ['txt','pdf']
+
+chunk_size: 1000
+chunk_overlap: 100
+separators: ["\n\n","\n",".","？","?","！","！","。"]

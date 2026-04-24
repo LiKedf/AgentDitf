@@ -1,0 +1,49 @@
+2026-04-20 11:47:22,175 - agent - ERROR -file_handler.py:12 -[md5计算]文件prompts/qianduan.txt不存在
+2026-04-20 11:47:22,176 - agent - ERROR -file_handler.py:45 -[listdir_with_allowed_type]E:\python\AgentMAX\app\data不是文件夹
+2026-04-20 11:47:22,176 - agent - ERROR -file_handler.py:12 -[md5计算]文件txt不存在
+2026-04-20 11:47:22,177 - agent - WARNING -vector_store.py:80 -文件txt没有内容，跳过
+2026-04-20 11:47:22,177 - agent - ERROR -file_handler.py:12 -[md5计算]文件pdf不存在
+2026-04-20 11:47:22,177 - agent - WARNING -vector_store.py:80 -文件pdf没有内容，跳过
+2026-04-20 11:48:18,320 - agent - ERROR -file_handler.py:45 -[listdir_with_allowed_type]E:\python\AgentMAX\app\data不是文件夹
+2026-04-20 11:48:18,320 - agent - ERROR -file_handler.py:12 -[md5计算]文件txt不存在
+2026-04-20 11:48:18,320 - agent - WARNING -vector_store.py:80 -文件txt没有内容，跳过
+2026-04-20 11:48:18,320 - agent - ERROR -file_handler.py:12 -[md5计算]文件pdf不存在
+2026-04-20 11:48:18,320 - agent - WARNING -vector_store.py:80 -文件pdf没有内容，跳过
+2026-04-20 11:49:26,239 - agent - ERROR -file_handler.py:45 -[listdir_with_allowed_type]E:\python\AgentMAX\app\data不是文件夹
+2026-04-20 11:49:26,239 - agent - ERROR -file_handler.py:12 -[md5计算]文件txt不存在
+2026-04-20 11:49:26,239 - agent - WARNING -vector_store.py:80 -文件txt没有内容，跳过
+2026-04-20 11:49:26,239 - agent - ERROR -file_handler.py:12 -[md5计算]文件pdf不存在
+2026-04-20 11:49:26,239 - agent - WARNING -vector_store.py:80 -文件pdf没有内容，跳过
+2026-04-20 11:49:50,625 - agent - ERROR -file_handler.py:12 -[md5计算]文件E:\python\AgentMAX\app\qianduan.txt不存在
+2026-04-20 11:49:50,625 - agent - ERROR -file_handler.py:45 -[listdir_with_allowed_type]E:\python\AgentMAX\app\data不是文件夹
+2026-04-20 11:49:50,625 - agent - ERROR -file_handler.py:12 -[md5计算]文件txt不存在
+2026-04-20 11:49:50,625 - agent - WARNING -vector_store.py:80 -文件txt没有内容，跳过
+2026-04-20 11:49:50,625 - agent - ERROR -file_handler.py:12 -[md5计算]文件pdf不存在
+2026-04-20 11:49:50,625 - agent - WARNING -vector_store.py:80 -文件pdf没有内容，跳过
+2026-04-20 11:50:06,483 - agent - ERROR -file_handler.py:12 -[md5计算]文件E:/prompts/qianduan.txt不存在
+2026-04-20 11:50:06,483 - agent - ERROR -file_handler.py:45 -[listdir_with_allowed_type]E:\python\AgentMAX\app\data不是文件夹
+2026-04-20 11:50:06,483 - agent - ERROR -file_handler.py:12 -[md5计算]文件txt不存在
+2026-04-20 11:50:06,483 - agent - WARNING -vector_store.py:80 -文件txt没有内容，跳过
+2026-04-20 11:50:06,483 - agent - ERROR -file_handler.py:12 -[md5计算]文件pdf不存在
+2026-04-20 11:50:06,483 - agent - WARNING -vector_store.py:80 -文件pdf没有内容，跳过
+2026-04-20 11:50:22,624 - agent - ERROR -file_handler.py:45 -[listdir_with_allowed_type]E:\python\AgentMAX\app\data不是文件夹
+2026-04-20 11:50:22,625 - agent - ERROR -file_handler.py:12 -[md5计算]文件txt不存在
+2026-04-20 11:50:22,625 - agent - WARNING -vector_store.py:80 -文件txt没有内容，跳过
+2026-04-20 11:50:22,625 - agent - ERROR -file_handler.py:12 -[md5计算]文件pdf不存在
+2026-04-20 11:50:22,625 - agent - WARNING -vector_store.py:80 -文件pdf没有内容，跳过
+2026-04-20 11:59:31,986 - agent - ERROR -file_handler.py:45 -[listdir_with_allowed_type]E:\python\AgentMAX\app\prompts/qianduan.txt不是文件夹
+2026-04-20 11:59:31,986 - agent - ERROR -file_handler.py:12 -[md5计算]文件txt不存在
+2026-04-20 11:59:31,987 - agent - WARNING -vector_store.py:80 -文件txt没有内容，跳过
+2026-04-20 11:59:31,987 - agent - ERROR -file_handler.py:12 -[md5计算]文件pdf不存在
+2026-04-20 11:59:31,987 - agent - WARNING -vector_store.py:80 -文件pdf没有内容，跳过
+2026-04-20 11:59:53,675 - agent - ERROR -file_handler.py:45 -[listdir_with_allowed_type]E:\python\AgentMAX\app\prompts\qianduan.txt不是文件夹
+2026-04-20 11:59:53,676 - agent - ERROR -file_handler.py:12 -[md5计算]文件txt不存在
+2026-04-20 11:59:53,676 - agent - WARNING -vector_store.py:80 -文件txt没有内容，跳过
+2026-04-20 11:59:53,676 - agent - ERROR -file_handler.py:12 -[md5计算]文件pdf不存在
+2026-04-20 11:59:53,676 - agent - WARNING -vector_store.py:80 -文件pdf没有内容，跳过
+2026-04-20 12:00:27,084 - agent - WARNING -vector_store.py:60 -txt加载成功
+2026-04-20 12:00:27,087 - agent - WARNING -vector_store.py:92 -文件E:\python\AgentMAX\app\prompts\qianduan.txt处理失败，错误信息：1 validation error for Document
+page_content
+  Input should be a valid string [type=string_type, input_value=[Document(metadata={'sour... SameSite 属性。')], input_type=list]
+    For further information visit https://errors.pydantic.dev/2.13/v/string_type
+2026-04-20 12:02:15,848 - agent - WARNING -vector_store.py:58 -txt加载成功

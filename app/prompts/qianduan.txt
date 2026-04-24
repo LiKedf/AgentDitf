@@ -1,0 +1,65 @@
+前端开发核心知识库
+本文档旨在梳理前端开发的核心知识体系，覆盖基础技术、主流框架、工程化实践、性能优化及网络安全等关键领域。
+1. 基础核心 (Core Basics)
+1.1 HTML5
+语义化标签：使用 <header>, <nav>, <article>, <footer> 等标签提升代码可读性与 SEO 排名。
+本地存储：
+localStorage：永久存储，容量约 5MB。
+
+sessionStorage：会话级存储，关闭标签页即失效。
+高级特性：Web Worker (多线程), Canvas/WebGL (图形绘制), WebSocket (全双工通信)。
+1.2 CSS3
+布局模型：
+Flexbox：一维布局模型，适用于组件及响应式排版。
+CSS Grid：二维布局模型，适用于复杂的页面骨架划分。
+响应式设计：使用媒体查询 (@media)、相对单位 (rem, vh, vw) 构建适配多端的界面。
+现代工具：Sass/Less (CSS 预处理器)，Tailwind CSS (原子化 CSS 类库)，CSS Modules (避免样式冲突)。
+1.3 JavaScript (ES6+)
+核心概念：
+闭包 (Closure)：函数可以记住并访问其词法作用域，即使函数在其词法作用域之外执行。
+原型链 (Prototype Chain)：JavaScript 实现继承的主要机制。
+事件循环 (Event Loop)：理解宏任务 (Macro-task，如 setTimeout) 与微任务 (Micro-task，如 Promise.then) 的执行顺序。
+异步编程：Promise, async/await。
+ES6+ 新特性：箭头函数，解构赋值，模板字符串，Let 与 Const，模块化 (import/export)。
+2. 主流前端框架 (Frontend Frameworks)
+2.1 React
+核心思想：组件化、单向数据流、声明式 UI。
+虚拟 DOM (Virtual DOM)：通过 Diff 算法计算最小差异，减少实际 DOM 操作，提升性能。
+React Hooks：useState, useEffect, useMemo, useCallback, useContext，在函数组件中管理状态和副作用。
+状态管理：Redux Toolkit, Zustand, Jotai。
+2.2 Vue (Vue 3)
+核心思想：响应式数据绑定、易于上手的模板语法。
+组合式 API (Composition API)：setup, ref, reactive, computed, watch，提升逻辑复用能力。
+响应式原理：Vue 3 使用 Proxy 替代了 Vue 2 的 Object.defineProperty，实现更全面的数据拦截。
+状态管理：Pinia (取代 Vuex，支持更好的 TypeScript 类型推断)。
+3. 前端工程化 (Engineering & Tooling)
+3.1 TypeScript
+优势：JavaScript 的超集，提供静态类型检查，减少运行时错误，提升代码提示体验。
+核心概念：基础类型，接口 (Interface)，类型别名 (Type)，泛型 (Generics)，联合类型/交叉类型。
+3.2 构建工具
+Webpack：经典的模块打包工具。核心概念包括 Entry (入口), Output (输出), Loader (处理非 JS 文件), Plugin (扩展功能)。
+Vite：基于 ES modules 的极速构建工具，开发环境下使用 ESBuild 预构建，极大提升了冷启动和 HMR (热更新) 速度。
+3.3 包管理器与代码规范
+包管理器：npm, yarn, pnpm (采用硬链接机制，节省磁盘空间并提升安装速度)。
+代码规范：ESLint (检查语法错误), Prettier (代码格式化), Husky & lint-staged (Git 提交前的钩子校验)。
+4. 性能优化 (Performance Optimization)
+加载优化：
+路由懒加载 / 组件动态导入 (import())。
+图片懒加载与优化 (WebP 格式，SVG 图片)。
+静态资源 CDN 加速。
+开启 Gzip / Brotli 压缩。
+渲染优化：
+减少重排 (Reflow) 和重绘 (Repaint) 操作（例如使用 transform 代替 top/left 做动画）。
+长列表优化：虚拟列表 (Virtual List) 技术。
+高频事件限制：使用防抖 (Debounce) 和节流 (Throttle)。
+缓存策略：合理利用强缓存 (Cache-Control, Expires) 和协商缓存 (ETag, Last-Modified)。
+5. 网络与安全 (Network & Security)
+5.1 网络协议
+HTTP/1.1 vs HTTP/2：HTTP/2 引入了多路复用、头部压缩 (HPACK) 和服务器推送，解决了队头阻塞问题。
+HTTPS：在 HTTP 基础上加入 SSL/TLS 层，保证数据的机密性和完整性。
+5.2 跨域问题 (CORS)
+浏览器同源策略限制，非同源请求会被拦截。
+解决方案：CORS (后端设置 Access-Control-Allow-Origin), Nginx 反向代理, JSONP (仅支持 GET 请求)。
+5.3 常见安全防范
+XSS (跨站脚本攻击)：防范措施包括对用户输入进行转义，设置 HttpOnly 保护 Cookie，配置 CSP (内容安全策略)。
+CSRF (跨站请求伪造)：防范措施包括使用 Token 校验 (如 JWT)，验证 Referer，以及设置 Cookie 的 SameSite 属性。

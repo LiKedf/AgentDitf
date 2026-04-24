@@ -1,0 +1,4 @@
+chat_model_name: qwen-turbo
+embedding_model_name: text-embedding-v4
+api_key: sk-3d4338ce1a0f48f691b316a9e61c4a20
+
