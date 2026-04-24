@@ -213,10 +213,10 @@ if __name__ == '__main__':
     # # 稍微等长一点，确保窗口已经弹出来并在前台
     #
     # print("\n>>> 正在测试向窗口发送命令...")
-    # print(run_powershell_script("cd E:/python/AgentMAX"))
+    # print(run_powershell_script("cd E:\\python\\AgentMAX\\test"))
     # time.sleep(1)
     #
-    # run_powershell_script("npm create vue@latest")
+    # run_powershell_script("npm run dev")
     #
     # print("\n>>> 正在测试后台直接执行命令...")
     # # 之前报错是因为把 process_list_str (中文文本) 传给了执行函数，现在修正为真实的命令

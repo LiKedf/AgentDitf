@@ -5,6 +5,7 @@ description = "Add your description here"
 requires-python = ">=3.13"
 dependencies = [
     "alibabacloud-bailian20231229==1.8.2",
+    "app>=0.0.1",
     "asyncio>=4.0.0",
     "bs4>=0.0.2",
     "dashscope>=1.23.5",
