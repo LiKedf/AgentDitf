@@ -5,6 +5,8 @@ import psutil
 import os
 import pyautogui
 from typing import Annotated, List
+
+import pyperclip
 from mcp.server.fastmcp import FastMCP
 from pydantic import Field
 
@@ -90,7 +92,7 @@ def get_all_powershell_processes() -> str:
         return f"获取 PowerShell 进程失败: {str(e)}"
 
 
-# @mcp.tool(name="close_powershell", description="关闭所有 PowerShell 进程")
+@mcp.tool(name="close_powershell", description="关闭所有 PowerShell 进程")
 def close_all_powershell() -> str:
     """关闭所有 PowerShell 进程"""
     try:
@@ -159,32 +161,29 @@ def open_new_powershell(working_directory: Annotated[
 
 
 @mcp.tool(name="run_powershell_script", description="通过 pyautogui 向活动的 PowerShell 窗口发送命令")
-def run_powershell_script(script: Annotated[
-    str, Field(description="要在 PowerShell 窗口中执行的脚本命令", examples=["Get-Location"])]) -> str:
-    """通过 pyautogui 向活动的 PowerShell 窗口发送命令"""
+def run_powershell_script(script: Annotated[str, Field(description="要在 PowerShell 窗口中执行的脚本命令")]) -> str:
     try:
-        print("-" * 50)
-        print(f"run_powershell_script (pyautogui): {script}")
-        print("-" * 50)
-
-        processes = get_powershell_processes()
-        if not processes:
-            return "没有找到运行中的 PowerShell 进程，请先打开 PowerShell 窗口"
-
         if not activate_powershell_window():
-            return "无法激活 PowerShell 窗口，请确保 PowerShell 窗口未被遮挡且存在"
+            return "无法激活 PowerShell 窗口"
 
         pyautogui.hotkey('ctrl', 'c')
         time.sleep(0.2)
 
-        pyautogui.press('end')
+        # 将脚本复制到系统剪贴板
+        pyperclip.copy(script.strip())
         time.sleep(0.1)
 
-        pyautogui.write(script, interval=0.02)
-        time.sleep(0.5)
-        pyautogui.press('enter')
+        # 使用 Ctrl + V 粘贴到终端 (兼容 Windows Terminal 和新版 PowerShell)
+        # 如果是老版本 CMD，可能需要用右键粘贴：pyautogui.click(button='right')
+        pyautogui.hotkey('ctrl', 'v')
+        time.sleep(0.3)
 
-        return f"命令已通过键盘模拟发送到 PowerShell 窗口: {script}"
+        # 发送回车执行
+        pyautogui.press('enter')
+        time.sleep(0.1)
+        pyautogui.press('enter') # 保底回车
+
+        return f"命令已通过剪贴板发送并执行: {script}"
 
     except Exception as e:
         return f"发送 PowerShell 命令失败: {str(e)}"

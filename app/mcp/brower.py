@@ -43,7 +43,7 @@ def open_edge():
     time.sleep(5)
 
 # 搜索百度
-@mcp.tool(description="search query word in baidu")
+#@mcp.tool(description="search query word in baidu")
 def search_in_baidu(query:str)->str:
     service=Service(executable_path="E:\\aaa\\msedgedriver.exe")
     driver = webdriver.Edge(service=service)
@@ -118,30 +118,16 @@ def search_in_baidu_html(query:str)->str:
     # 翻页效果
     page_text_list = []
     try:
-        for i in range(3):
-            if i > 1:
-                results = WebDriverWait(driver, 5).until(
-                    EC.presence_of_all_elements_located((By.CSS_SELECTOR, '.page-inner_2jZi2>a'))
-                )
-                results[i - 1].click()
             WebDriverWait(driver, 10).until(
                 EC.presence_of_element_located((By.ID, "content_left"))
             )
 
-            #滚动优化
-            last_height=driver.execute_script("return document.body.scrollHeight;")
-            while True:
-                driver.execute_script("window.scrollTo(0, document.body.scrollHeight);")
-                time.sleep(1)
-                new_height=driver.execute_script("return document.body.scrollHeight;")
-                if new_height==last_height:
-                    break
-                last_height=new_height
-
+            driver.execute_script("window.scrollTo(0, document.body.scrollHeight);")
+            time.sleep(1)
             page_content = driver.find_element(By.ID, "content_left")
             print("页面完整内容已获取：", page_content)
             page_text = page_content.get_attribute("innerHTML")
-            page_text_list.append(f"""# 第{i + 1}页{page_text}---""")
+            page_text_list.append(f"""# 第{1}页{page_text}---""")
             time.sleep(1)
 
     except Exception as e:
@@ -169,32 +155,33 @@ def pretty_html(html:str)->str:
         style=tag.get('style',"")
         if display_nono_re.search(style):
             tag.extract()
-    html=soup.prettify()
 
-    #移除所有注释
     for comment in soup.find_all(string=lambda text: isinstance(text, Comment)):
         comment.extract()
 
-    #移除无用属性
+        # 4. 移除无用属性
     for tag in soup.find_all(True):
-        if tag.name=="a":
+        if tag.name == "a":
             if "href" in tag.attrs:
-                if "javascript" in tag.attrs["href"] or "/"==tag.attrs["href"]:
+                if "javascript" in tag.attrs["href"] or "/" == tag.attrs["href"]:
                     tag.extract()
                 else:
-                    tag.attrs={"href":tag.attrs["href"]}
+                    tag.attrs = {"href": tag.attrs["href"]}
             else:
-                tag.attrs={}
+                tag.attrs = {}
+        else:
+            tag.attrs = {}
 
+    html = soup.prettify()
 
-    return html
+    return html[:4000]
 
 
 
 if __name__ == "__main__":
     mcp.run(transport="stdio")
-    #res=search_in_baidu("广西的天气")
-    #print(res) 2412724  2506518
-     # res=search_in_baidu_html("广西天气")
-     # print(res)
+    # res=search_in_baidu("广西的天气")
+    # print(res)
+    # res=search_in_baidu_html("广西天气")
+    # print(res)
     # print(len(res))

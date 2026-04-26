@@ -97,7 +97,7 @@ def write_file_to_vm(
 
 @mcp.tool(name="upload_file_to_vm", description="上传本地目录到虚拟机")
 def upload_file_to_vm(
-    local_dir: Annotated[str, Field(description="要上传的本地目录路径", json_schema_extra="E:/python/AgentMAX/vue2-test")],
+    local_dir: Annotated[str, Field(description="要上传的本地目录路径", json_schema_extra="E:\python\AgentMAX\temp")],
     vm_dest_dir: Annotated[str, Field(description="要在虚拟机中上传到的目录路径", json_schema_extra="/home/kunjuan/Desktop/nginx/uploads/vue2-test")]
 ):
     """使用 SFTP 真正上传文件到虚拟机"""
@@ -165,9 +165,9 @@ def upload_file_to_vm(
 
 if __name__ == '__main__':
     mcp.run(transport="stdio")
-    # res=make_dir_in_vm("/home/kunjuan/Desktop/nginx/uploads/test2")
+    #res=make_dir_in_vm("/home/kunjuan/Desktop/nginx/uploads/test3")
     # print(res)
     # res=list_files_in_vm("/home/kunjuan/Desktop/nginx/uploads")
     # print(res)
     #write_file_to_vm("/home/kunjuan/Desktop/nginx/uploads/test2/index.html","<div>hello world</div>")
-    #upload_file_to_vm("E:\\python\\AgentMAX\\vue2-test","/home/kunjuan/Desktop/nginx/uploads/vue2-test")
+    #upload_file_to_vm("E:\\python\\AgentMAX\\temp","/home/kunjuan/Desktop/nginx/uploads/test2")
