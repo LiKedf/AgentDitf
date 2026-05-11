@@ -12,6 +12,7 @@ class Tools:
         self.mysql_tools = []
         self.vm_tools = []
         self.powershell_tools = []
+        self.rag_tools = []
 
     @classmethod
     async def create(cls):
@@ -22,4 +23,6 @@ class Tools:
         instance.mysql_tools = await get_stdio_mysql_tools()
         instance.vm_tools = await get_stdio_vm_tools()
         instance.powershell_tools = await get_stdio_powershell_tools()
+        from app.tools.rag_tolls import get_stdio_rag_tools
+        instance.rag_tools = await get_stdio_rag_tools()
         return instance

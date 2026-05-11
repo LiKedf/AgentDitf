@@ -166,7 +166,7 @@ def run_powershell_script(script: Annotated[str, Field(description="要在 Power
         if not activate_powershell_window():
             return "无法激活 PowerShell 窗口"
 
-        pyautogui.hotkey('ctrl', 'c')
+        #pyautogui.hotkey('ctrl', 'c')
         time.sleep(0.2)
 
         # 将脚本复制到系统剪贴板
@@ -212,10 +212,10 @@ if __name__ == '__main__':
     # # 稍微等长一点，确保窗口已经弹出来并在前台
     #
     # print("\n>>> 正在测试向窗口发送命令...")
-    # print(run_powershell_script("cd E:\\python\\AgentMAX\\test"))
+    # print(run_powershell_script("cd E:"))
     # time.sleep(1)
     #
-    # run_powershell_script("npm run dev")
+    # run_powershell_script("npm create vite@latest")
     #
     # print("\n>>> 正在测试后台直接执行命令...")
     # # 之前报错是因为把 process_list_str (中文文本) 传给了执行函数，现在修正为真实的命令

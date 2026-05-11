@@ -8,11 +8,8 @@ from pydantic import BaseModel
 from langchain.agents import create_agent
 from langgraph.checkpoint.redis import AsyncRedisSaver
 from langgraph_supervisor import create_supervisor
-from langchain_core.runnables import RunnableConfig
 
-from app.mcp.windows_mcp import log
 from app.model.qwen import llm_qwen
-from app.rag.rag import create_RagSummary
 from app.tools.file_tools import file_tools
 from app.utile.tools import Tools
 
@@ -47,15 +44,16 @@ class Agent:
                 PREVIEW_URL: http://192.168.30.128/agent/你的具体路径/index.html""",
             name="编程智能体"
         )
-
         # 5. 路由/主管智能体
         self.Router_Agent = create_supervisor(
             [self.Coder_Agent, self.research_agent],
             model=llm_qwen,
+            tools=[tools.rag_tools],
             prompt="""
-                你是路由智能体，负责根据用户的需求和当前状态，将任务分配给合适的智能体。
+                你是路由智能体，先根据用户的需求进行知识检索，再负责根据用户的需求和当前状态，将任务分配给合适的智能体。
                 1. 如果用户的需求与设计智能体相关，分配给设计智能体。
                 2. 如果用户的需求与编程项目相关，分配给编程智能体。
+                3. 如果用户询问知识相关问题，分配给设计智能体。
                 """
         )
 
