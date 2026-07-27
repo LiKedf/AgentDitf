@@ -1,10 +1,16 @@
 from typing import Annotated, Optional, Dict
+import sys
 
 import pymysql
 from mcp.server.fastmcp import FastMCP
 from pydantic import Field, BaseModel
 from typing import Any
 mcp=FastMCP()
+
+
+def _stderr(*values: object) -> None:
+    """Never write diagnostics to stdout: stdout is the MCP JSON-RPC channel."""
+    print(*values, file=sys.stderr, flush=True)
 
 class Response(BaseModel):
     success: bool
@@ -20,6 +26,16 @@ MYSQL_CONFIG={
     'charset':'utf8mb4'
 }
 
+
+def get_runtime_config() -> dict[str, str | int]:
+    """Return the connection contract used by MCP and generated applications."""
+    return {
+        "host": MYSQL_CONFIG["host"],
+        "port": MYSQL_CONFIG["port"],
+        "username": MYSQL_CONFIG["user"],
+        "password": MYSQL_CONFIG["password"],
+    }
+
 def get_connection(db):
     config = MYSQL_CONFIG.copy()
     if db:
@@ -28,7 +44,7 @@ def get_connection(db):
         connection=pymysql.connect(**config)
         return connection
     except Exception as e:
-        print(f"连接数据库失败: {str(e)}")
+        _stderr(f"连接数据库失败: {str(e)}")
         msg=f"连接数据库失败: {str(e)}"
         raise Exception(msg)
 
@@ -58,7 +74,7 @@ def mysql_list_databases():
         databases=[row['Database'] for row in res]
         return databases
     except Exception as e:
-        print(f"查询数据库失败: {str(e)}")
+        _stderr(f"查询数据库失败: {str(e)}")
         msg=f"查询数据库失败: {str(e)}"
         raise Exception(msg) # ✅ 已修复
 
@@ -74,7 +90,7 @@ def mysql_list_tables(database:Annotated[str,Field(description="要列出表的�
             data=tables
         )
     except Exception as e:
-        print(f"查询表失败: {str(e)}")
+        _stderr(f"查询表失败: {str(e)}")
         msg=f"查询表失败: {str(e)}"
         raise Exception(msg) # ✅ 已修复
 
@@ -82,7 +98,7 @@ def mysql_list_tables(database:Annotated[str,Field(description="要列出表的�
 def mysql_describe_tables(database:Annotated[str,Field(description="要描述表的数据库名称",json_schema_extra="test")],table:Annotated[str,Field(description="要描述的表名称",json_schema_extra="user")]):
     try:
         res=execute_query(f"DESCRIBE {table}",database=database)
-        print(res)
+        _stderr(res)
         return Response(
             success=True,
             database=database,
@@ -90,7 +106,7 @@ def mysql_describe_tables(database:Annotated[str,Field(description="要描述表
             data=res
         )
     except Exception as e:
-        print(f"描述表结构失败: {str(e)}")
+        _stderr(f"描述表结构失败: {str(e)}")
         msg=f"描述表结构失败: {str(e)}"
         raise Exception(msg) # ✅ 已修复
 
@@ -98,7 +114,7 @@ def mysql_describe_tables(database:Annotated[str,Field(description="要描述表
 def mysql_execute_query(command:Annotated[str,Field(description="要执行的查询语句",json_schema_extra="SELECT * FROM user where name=%s")],database:Annotated[str,Field(description="要执行查询的数据库名称",json_schema_extra="test")],params:Optional[list]=None):
     try:
         params_tuple=tuple(params) if params else None
-        print(params_tuple)
+        _stderr(params_tuple)
         result=execute_query(command,database=database,params=params_tuple)
         return Response(
             success=True,
@@ -107,7 +123,7 @@ def mysql_execute_query(command:Annotated[str,Field(description="要执行的查
             data=result
         )
     except Exception as e:
-        print(f"执行数据库查询失败: {str(e)}")
+        _stderr(f"执行数据库查询失败: {str(e)}")
         raise Exception(f"执行数据库查询失败: {str(e)}") # ✅ 已修复，补全了 raise
 
 @mcp.tool(name="mysql_insert_data",description="向指定数据库的表插入数据")
@@ -119,7 +135,7 @@ def mysql_insert_data(database:Annotated[str,Field(description="要插入数据�
     placeholders = ', '.join(['%s'] * len(values))
     columns_str = ', '.join(columns)
     command=f"INSERT INTO {table} ({columns_str}) VALUES ({placeholders})"
-    print(command)
+    _stderr(command)
     try:
         result = execute_query(command, database=database,params=values,commit=True)
         return Response(
@@ -151,7 +167,7 @@ def mysql_update_data(database:Annotated[str,Field(description="要更新数据�
             data=result
         )
     except Exception as e:
-        print(f"更新数据库数据失败: {str(e)}")
+        _stderr(f"更新数据库数据失败: {str(e)}")
         msg=f"更新数据库数据失败: {str(e)}"
         raise Exception(msg) # ✅ 已修复
 
@@ -171,7 +187,7 @@ def mysql_delete_data(database:Annotated[str,Field(description="要删除数据�
             data=result
         )
     except Exception as e:
-        print(f"删除数据库数据失败: {str(e)}")
+        _stderr(f"删除数据库数据失败: {str(e)}")
         msg=f"删除数据库数据失败: {str(e)}"
         raise Exception(msg) # ✅ 已修复
 
@@ -188,7 +204,7 @@ def mysql_create_database(database_name:Annotated[str,Field(description="要创�
             data=result
         )
     except Exception as e:
-        print(f"创建数据库失败: {str(e)}")
+        _stderr(f"创建数据库失败: {str(e)}")
         msg=f"创建数据库失败: {str(e)}"
         raise Exception(msg) # ✅ 已修复
 
@@ -208,7 +224,7 @@ def mysql_create_table(database_name:Annotated[str,Field(description="要创建�
             data=result
         )
     except Exception as e:
-        print(f"创建表失败: {str(e)}")
+        _stderr(f"创建表失败: {str(e)}")
         msg=f"创建表失败: {str(e)}"
         raise Exception(msg) # ✅ 已修复
 
@@ -223,10 +239,11 @@ def mysql_execute_command(database_name:str,command:str):
             data=result
         )
     except Exception as e:
-        print(f"执行命令失败: {str(e)}")
+        _stderr(f"执行命令失败: {str(e)}")
         msg=f"执行命令失败: {str(e)}"
         raise Exception(msg) # ✅ 已修复
 
 
 if __name__=="__main__":
     mcp.run(transport="stdio")
+    # 测试用例

@@ -1,16 +1,5 @@
-import psutil
-
-from app.utile.mcp import create_mcp_stdio_client
+from app.tools.mcp_loader import load_mcp_tools
 
 
 async def get_stdio_vm_tools():
-    params={
-        "command":"python",
-        "args":[
-            "E:/python/AgentMAX/app/mcp/vm.py"
-        ],
-    }
-    client,tools=await create_mcp_stdio_client("vm.py",params)
-    return tools
-
-
+    return await load_mcp_tools("vm.py", "app.mcp.vm")

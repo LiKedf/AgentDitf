@@ -1,0 +1,62 @@
+前端代码运行与部署知识库
+本篇文档旨在规范前端项目的环境配置、本地运行、生产构建以及部署流程，帮助开发者快速启动项目并排查常见运行环境问题。
+
+1. 基础环境配置
+在运行任何前端项目之前，请确保本地已安装以下基础环境：
+
+Node.js: JavaScript 运行环境。建议使用 NVM (Node Version Manager) 或 Volta 来管理多个 Node 版本，以防不同项目间的版本冲突。建议安装长期支持版（LTS，如 v18.x 或 v20.x）。
+
+包管理器:
+
+npm: Node.js 默认自带。
+
+yarn: 经典的并行包管理器。
+
+pnpm: 推荐使用，采用硬链接机制，安装速度极快且节省磁盘空间。
+
+Git: 版本控制工具，用于拉取项目代码。
+
+2. 本地项目启动流程
+以一个标准的 Vue/React 项目为例，标准的启动步骤如下：
+
+拉取代码: git clone <repository_url>
+
+进入目录: cd <project_name>
+
+安装依赖:
+
+阅读项目根目录的 README.md 或查看锁文件（package-lock.json、yarn.lock、pnpm-lock.yaml）以确定使用哪个包管理器。
+
+执行 npm install / yarn install / pnpm install。
+
+运行开发服务器:
+
+查看 package.json 中的 scripts 字段。
+
+通常执行 npm run dev 或 npm run start。
+
+访问项目: 开发服务器启动后，通常会在终端输出本地访问地址（如 http://localhost:5173 或 http://localhost:3000）。
+
+3. 生产环境构建与部署
+开发完成后，需要将代码打包为静态资源进行部署。
+
+代码构建: 执行 npm run build（或对应的打包命令）。此过程会将 JS/TS/CSS 压缩并进行代码分割，最终生成在 dist 或 build 文件夹中。
+
+常见部署方式:
+
+Nginx 代理: 将打包后的 dist 文件夹放到服务器上，配置 Nginx 指向该目录的 index.html。注意配置 try_files $uri $uri/ /index.html; 以支持单页面应用（SPA）的路由。
+
+Docker 部署: 编写 Dockerfile，基于 Nginx 镜像，将打包产物 COPY 到镜像内，实现容器化部署。
+
+云平台/Serverless: 静态网站可直接托管到 Vercel、Netlify、GitHub Pages 或云厂商的 OSS/CDN 上。
+
+CI/CD 自动化: 结合 Jenkins、GitLab CI 或 GitHub Actions，实现代码合并到主分支后自动执行安装、测试、打包和部署。
+
+4. 常见运行报错排查
+Port is already in use: 端口被占用。更换启动端口或杀掉占用端口的进程。
+
+Module not found / Cannot find module: 依赖缺失。尝试删除 node_modules 文件夹和锁文件，重新执行 npm install。
+
+Node Sass could not find a binding: Node 版本与 node-sass 版本不匹配。建议升级到 dart-sass。
+
+跨域问题 (CORS): 本地开发时，通过配置 Webpack/Vite 的 proxy 代理解决；生产环境则需要后端配置 CORS 头或通过 Nginx 转发。

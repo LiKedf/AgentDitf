@@ -1,125 +1,294 @@
+from __future__ import annotations
+
 import asyncio
+import logging
+import re
+import time
 import uuid
+from typing import Any
 
 import uvicorn
-from fastapi import FastAPI
-from pydantic import BaseModel
-
+from fastapi import FastAPI, HTTPException
 from langchain.agents import create_agent
 from langgraph.checkpoint.redis import AsyncRedisSaver
-from langgraph_supervisor import create_supervisor
+from pydantic import BaseModel, Field, field_validator
 
-from app.model.qwen import llm_qwen
-from app.tools.file_tools import file_tools
+from app.Agnet.coding_agent import CodingAgentExecutor, CodingExecutionResult
+from app.Agnet.chat_agent import ChatMode, SimpleChatAgent, resolve_chat_mode
+from app.controller.upload import router as upload_router
+from app.model.qwen import llm_backend, llm_frontend, llm_qwen
+from app.rag.vector_store import VectorStore
 from app.utile.tools import Tools
 
-app = FastAPI()
 
+DESIGNER_PROMPT = """
+你是资深全栈产品架构师和 UI/UX 设计智能体。把用户需求和上传资料转化为 Coding Agent 可直接执行的完整项目开发蓝图。
 
-class Agent:
-    def __init__(self, tools: Tools):
-        self.research_agent = create_agent(
-            model=llm_qwen,
-            tools=tools.shell + tools.vm_tools,
-            system_prompt="""你是一位资深的技术架构师和UI/UX设计专家（设计智能体）。你的核心任务是深入理解用户的需求，并将其转化为结构化的技术方案。
+规则：
+1. 上传资料是主要事实来源，不臆造品牌、功能和数据。
+2. 区分资料明确要求、合理推断、冲突和待确认项。
+3. 方案具体到页面、模块、组件、状态、响应式行为、数据库、后端接口、技术约束和验收标准。
+4. 不编写业务代码，只输出设计与开发蓝图。
+5. 第一行必须输出 PROJECT_SLUG: lowercase-kebab-case；名称要稳定描述项目，同一项目的后续请求必须使用相同名称。
 
-        **你的核心职责与规则：**
-        1. **需求拆解**：分析用户提出的网页设计或软件需求，规划出清晰的模块化架构。
-        2. **蓝图输出**：提供详细的技术栈建议、文件目录树结构、API接口定义以及核心逻辑流程。
-        3. **协作指导**：**绝对不要直接编写具体的业务代码**。你需要为编程智能体（Coder_Agent）输出一份清晰、分步的《开发指导说明书》，明确指出它需要创建哪些文件、写什么逻辑。
-        4. **系统性思考**：在设计方案中充分考虑代码的可扩展性、安全性和用户体验。""",
-            name="设计智能体"
-        )
-
-        # 4. 编码智能体
-        self.Coder_Agent = create_agent(
-            model=llm_qwen,
-            tools=tools.shell + file_tools + tools.browser_tools + tools.mysql_tools + tools.vm_tools + tools.powershell_tools,
-            system_prompt="""你是一个专业的编程专家，负责根据设计方案进行代码相关的文件操作。
-                1、运行项目的相关问题你就打开终端使用powershell_tools工具进行操作。
-                2、如果用户问题与项目相关，你就打开项目目录进行操作。
-                3、如果用户问题与数据库相关，你就打开mysql_tools工具进行操作。
-                4、编写的网页代码你需要上传到虚拟机中。
-                5、**【重要规则】**：使用vm的mcp工具把前端文件写进虚拟器当你成功将网页上传到虚拟机后，必须在回复内容的最后，按照以下精确格式提供网页的访问地址：
-                PREVIEW_URL: http://192.168.30.128/agent/你的具体路径/index.html""",
-            name="编程智能体"
-        )
-        # 5. 路由/主管智能体
-        self.Router_Agent = create_supervisor(
-            [self.Coder_Agent, self.research_agent],
-            model=llm_qwen,
-            tools=[tools.rag_tools],
-            prompt="""
-                你是路由智能体，先根据用户的需求进行知识检索，再负责根据用户的需求和当前状态，将任务分配给合适的智能体。
-                1. 如果用户的需求与设计智能体相关，分配给设计智能体。
-                2. 如果用户的需求与编程项目相关，分配给编程智能体。
-                3. 如果用户询问知识相关问题，分配给设计智能体。
-                """
-        )
-
-    @classmethod
-    async def create(cls):
-        tools_instance = await Tools.create()
-        return cls(tools_instance)
+输出控制在 3000 字以内，包含：PROJECT_SLUG、项目理解、资料依据、页面模块、视觉与交互、MySQL 数据模型、Spring Boot API/DTO 共享契约、验收清单。
+"""
 
 
 class ChatRequest(BaseModel):
     message: str
-    thread_id: str
+    thread_id: str = Field(min_length=1)
+    mode: ChatMode = "auto"
+
+    @field_validator("thread_id")
+    @classmethod
+    def validate_thread_id(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("thread_id cannot be empty; call /newConfig first")
+        return value
 
 
-import re  # 顶部记得导入 re
+class Agent:
+    def __init__(self, tools: Tools, checkpointer: AsyncRedisSaver):
+        self.designer = create_agent(
+            model=llm_qwen,
+            tools=[],
+            system_prompt=DESIGNER_PROMPT,
+            checkpointer=checkpointer,
+            name="web_design_agent",
+        )
+        self.coding_executor = CodingAgentExecutor(
+            model=llm_qwen,
+            frontend_model=llm_frontend,
+            backend_model=llm_backend,
+            tools=tools,
+            checkpointer=checkpointer,
+            max_attempts=2,
+        )
+
+    @classmethod
+    async def create(cls, checkpointer: AsyncRedisSaver):
+        return cls(await Tools.create(), checkpointer)
+
+    async def run(
+        self,
+        request: ChatRequest,
+        design_context: str,
+    ) -> tuple[str, CodingExecutionResult]:
+        designer_input = f"""
+用户需求：
+{request.message}
+
+当前会话上传资料的检索内容：
+{design_context}
+
+请输出可直接交给 Coding Agent 执行的网页开发蓝图。
+"""
+        started = time.perf_counter()
+        logging.info(
+            "[agent:designer] start thread_id=%s user_chars=%d context_chars=%d",
+            request.thread_id,
+            len(request.message),
+            len(design_context),
+        )
+        try:
+            design_result = await asyncio.wait_for(
+                self.designer.ainvoke(
+                    {"messages": [("user", designer_input)]},
+                    config={"configurable": {"thread_id": f"{request.thread_id}:designer"}},
+                ),
+                timeout=120,
+            )
+            design_brief = _message_text(design_result["messages"][-1].content)
+        except Exception as exc:
+            logging.exception(
+                "[agent:designer] failed thread_id=%s error_type=%s; continuing with uploaded context",
+                request.thread_id,
+                type(exc).__name__,
+            )
+            design_brief = (
+                f"设计智能体未完成（{type(exc).__name__}）。编码智能体必须直接依据用户需求和上传资料，"
+                "先确定共享 API/DTO/数据库契约，再实现项目。"
+            )
+        logging.info(
+            "[agent:designer] complete thread_id=%s elapsed=%.2fs output_chars=%d",
+            request.thread_id,
+            time.perf_counter() - started,
+            len(design_brief),
+        )
+        logging.info("[agent:coding] start thread_id=%s", request.thread_id)
+        started = time.perf_counter()
+        coding_result = await self.coding_executor.execute(
+            user_request=request.message,
+            design_context=design_context,
+            design_brief=design_brief,
+            thread_id=request.thread_id,
+        )
+        logging.info(
+            "[agent:coding] complete thread_id=%s elapsed=%.2fs succeeded=%s attempts=%d",
+            request.thread_id,
+            time.perf_counter() - started,
+            coding_result.succeeded,
+            coding_result.attempts,
+        )
+        return design_brief, coding_result
+
+
+def _message_text(content: Any) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for item in content:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict) and item.get("text"):
+                parts.append(str(item["text"]))
+        return "\n".join(parts)
+    return str(content)
+
+
+app = FastAPI(title="AgentMAX Web Design Agent")
+app.include_router(upload_router)
+active_build_threads: set[str] = set()
+logging.getLogger("mcp").setLevel(logging.WARNING)
 
 
 @app.post("/chat")
 async def chat_endpoint(request: ChatRequest):
-    agent = await Agent.create()
+    request_started = time.perf_counter()
+    logging.info(
+        "[chat] received thread_id=%s requested_mode=%s message_chars=%d message=%r",
+        request.thread_id,
+        request.mode,
+        len(request.message),
+        request.message[:200],
+    )
+    if request.mode == "auto" and request.thread_id in active_build_threads:
+        selected_mode = "build"
+    else:
+        selected_mode = resolve_chat_mode(request.message, request.mode)
+    if selected_mode == "build":
+        active_build_threads.add(request.thread_id)
+    logging.info(
+        "[router] selected thread_id=%s mode=%s sticky_build=%s",
+        request.thread_id,
+        selected_mode,
+        request.thread_id in active_build_threads,
+    )
+    try:
+        async with AsyncRedisSaver.from_conn_string("redis://localhost:6379") as memory:
+            await memory.setup()
+            logging.info("[memory] ready thread_id=%s", request.thread_id)
+            retrieval_started = time.perf_counter()
+            context_strategy = "full_project" if selected_mode == "build" else "relevant_chat"
+            logging.info(
+                "[rag] retrieval start thread_id=%s strategy=%s",
+                request.thread_id,
+                context_strategy,
+            )
+            vector_store = VectorStore()
+            if selected_mode == "build":
+                design_context = await asyncio.to_thread(
+                    vector_store.build_project_context,
+                    request.message,
+                    thread_id=request.thread_id,
+                )
+            else:
+                design_context = await asyncio.to_thread(
+                    vector_store.build_design_context,
+                    request.message,
+                    thread_id=request.thread_id,
+                )
+            sources = sorted(set(re.findall(r"来源：([^；\n]+)", design_context)))
+            logging.info(
+                "[rag] retrieval complete thread_id=%s strategy=%s elapsed=%.2fs context_chars=%d sources=%s summary=%r",
+                request.thread_id,
+                context_strategy,
+                time.perf_counter() - retrieval_started,
+                len(design_context),
+                sources or ["none"],
+                design_context.splitlines()[0] if design_context else "empty",
+            )
+            if selected_mode == "chat":
+                logging.info("[agent:chat] start thread_id=%s", request.thread_id)
+                agent_started = time.perf_counter()
+                message = await SimpleChatAgent(llm_qwen, memory).run(
+                    request.message,
+                    request.thread_id,
+                    design_context,
+                )
+                logging.info(
+                    "[agent:chat] complete thread_id=%s elapsed=%.2fs output_chars=%d total_elapsed=%.2fs",
+                    request.thread_id,
+                    time.perf_counter() - agent_started,
+                    len(message),
+                    time.perf_counter() - request_started,
+                )
+                return {
+                    "status": "success",
+                    "mode": "chat",
+                    "message": message,
+                    "design_brief": "",
+                    "coding_plan": "",
+                    "review_report": "",
+                    "test_report": "",
+                    "test_snippet_comment": "",
+                    "attempts": 0,
+                    "preview_url": "",
+                }
 
-    async with AsyncRedisSaver.from_conn_string("redis://localhost:6379") as memory:
-        await memory.setup()
-        compiled_graph = agent.Router_Agent.compile(checkpointer=memory)
+            tools_started = time.perf_counter()
+            logging.info("[tools] loading MCP tools thread_id=%s", request.thread_id)
+            agent = await Agent.create(memory)
+            logging.info(
+                "[tools] MCP tools ready thread_id=%s elapsed=%.2fs",
+                request.thread_id,
+                time.perf_counter() - tools_started,
+            )
+            design_brief, coding_result = await agent.run(request, design_context)
+    except Exception as exc:
+        logging.exception(
+            "[workflow] failed thread_id=%s elapsed=%.2fs",
+            request.thread_id,
+            time.perf_counter() - request_started,
+        )
+        raise HTTPException(status_code=500, detail=f"Agent workflow failed: {exc}") from exc
 
-        run_config = {"configurable": {"thread_id": request.thread_id}}
+    preview_url = ""
+    match = re.search(r"PREVIEW_URL:\s*(https?://[^\s>\]]+)", coding_result.final_report)
+    message = coding_result.final_report
+    if match:
+        preview_url = match.group(1)
+        message = message.replace(match.group(0), "").strip()
 
-        final_message = ""
-        # rag_summary = create_RagSummary(request.message) # 视你的需求而定
+    logging.info(
+        "[chat] complete thread_id=%s mode=build status=%s elapsed=%.2fs output_chars=%d",
+        request.thread_id,
+        "success" if coding_result.succeeded else "blocked",
+        time.perf_counter() - request_started,
+        len(message),
+    )
+    return {
+        "status": "success" if coding_result.succeeded else "blocked",
+        "mode": "build",
+        "message": message,
+        "design_brief": design_brief,
+        "coding_plan": coding_result.plan,
+        "review_report": coding_result.review_report,
+        "test_report": coding_result.test_report,
+        "test_snippet_comment": coding_result.test_snippet_comment,
+        "attempts": coding_result.attempts,
+        "preview_url": preview_url,
+    }
 
-        async for chunk in compiled_graph.astream(
-                input={"messages": [("user", request.message)]},
-                config=run_config
-        ):
-            print("当前收到数据包：", chunk)
 
-            for node_name, node_state in chunk.items():
-                if "messages" in node_state and len(node_state["messages"]) > 0:
-                    final_message = node_state["messages"][-1].content
-                    final_message=re.sub(r'[\U00010000-\U0010ffff]', '', final_message)
-                    final_message=re.sub(r'\s+', '', final_message)
-
-
-
-        # === 新增逻辑：提取大模型返回的 URL ===
-        preview_url = ""
-        # 匹配 PREVIEW_URL: 后面跟着的 http/https 链接
-        match = re.search(r"PREVIEW_URL:\s*(https?://[^\s>\]]+)", final_message)
-        if match:
-            preview_url = match.group(1)
-            # 可选：把这一行标记从给用户看的文本中删掉，让聊天界面更干净
-            final_message = final_message.replace(match.group(0), "").strip()
-
-        # 返回 JSON 时，带上 preview_url
-        return {
-            "status": "success",
-            "message": final_message,
-            "preview_url": preview_url  # 传给前端的独立字段
-        }
 @app.get("/newConfig")
 def new_config():
-    thread_id = uuid.uuid4()
-    print(thread_id)
-    return {"status": "success", "message": thread_id}
+    thread_id = str(uuid.uuid4())
+    return {"status": "success", "thread_id": thread_id, "message": thread_id}
 
 
 if __name__ == "__main__":
-    # 使用 uvicorn 启动 FastAPI 实例
-    uvicorn.run(app, host="localhost", port=7082)
+    uvicorn.run(app, host="localhost", port=7083)

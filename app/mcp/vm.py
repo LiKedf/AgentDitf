@@ -15,7 +15,7 @@ mcp=FastMCP()
 
 def run_vm_shell(command):
     """使用 paramiko 库通过 SSH 和密码连接虚拟机并执行命令"""
-    vm_ip = "192.168.30.128"
+    vm_ip = "192.168.30.195"
     vm_user = "kunjuan"
     vm_password = "1234"  # ⚠️ 请把这里换成你真实的虚拟机密码
 
@@ -70,7 +70,7 @@ def write_file_to_vm(
     content: Annotated[str, Field(description="要写入文件的具体文本内容",examples="<div>hello world</div>")]
 ):
     """通过 SFTP 直接将文本写入远端文件，无需本地临时文件"""
-    vm_ip = "192.168.30.128"
+    vm_ip = "192.168.30.195"
     vm_user = "kunjuan"
     vm_password = "1234"
 
@@ -111,7 +111,7 @@ def upload_file_to_vm(
         return msg
 
     # 1. 初始化 SSH 和 SFTP 通道（必须有这个才能跨系统传文件）
-    vm_ip = "192.168.30.128"
+    vm_ip = "192.168.30.195"
     vm_user = "kunjuan"
     vm_password = "1234"
 
@@ -165,9 +165,9 @@ def upload_file_to_vm(
 
 if __name__ == '__main__':
     mcp.run(transport="stdio")
-    #res=make_dir_in_vm("/home/kunjuan/Desktop/nginx/uploads/test3")
+    # res=make_dir_in_vm("/home/kunjuan/Desktop/nginx/uploads/test3")
     # print(res)
     # res=list_files_in_vm("/home/kunjuan/Desktop/nginx/uploads")
     # print(res)
-    #write_file_to_vm("/home/kunjuan/Desktop/nginx/uploads/test2/index.html","<div>hello world</div>")
-    #upload_file_to_vm("E:\\python\\AgentMAX\\temp","/home/kunjuan/Desktop/nginx/uploads/test2")
+    # write_file_to_vm("/home/kunjuan/Desktop/nginx/uploads/test2/index.html","<div>hello world</div>")
+    # upload_file_to_vm("E:\\python\\AgentMAX\\temp","/home/kunjuan/Desktop/nginx/uploads/test2")

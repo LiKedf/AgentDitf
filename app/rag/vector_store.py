@@ -1,112 +1,181 @@
-from langchain_chroma import Chroma
-import os
+from __future__ import annotations
 
+from pathlib import Path
+
+from langchain_chroma import Chroma
 from langchain_core.documents import Document
-from zipp.glob import separate
 
 from app.model.qwen import embedding_model
-from app.utile.path_tool import get_abs_path
+from app.rag.design_knowledge import build_design_queries, format_design_context, prepare_design_chunks
 from app.utile.congfig_handler import chroma_config
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-from app.utile.file_handler import pdf_loader, txt_loader, listdir_with_allowed_type, get_file_md5_hex
-from app.utile.logger_handler import logger
+from app.utile.file_handler import get_file_md5_hex, listdir_with_allowed_type, pdf_loader, txt_loader, word_loader
+from app.utile.path_tool import get_abs_path
 
 
 class VectorStore:
-    def __init__(self):
-        self.chroma = Chroma(#向量库初始化
+    def __init__(self, chroma: Chroma | None = None):
+        persist_directory = get_abs_path(chroma_config["prompt_path"])
+        Path(persist_directory).mkdir(parents=True, exist_ok=True)
+        self.chroma = chroma or Chroma(
             collection_name=chroma_config["collection_name"],
-            persist_directory=chroma_config["prompt_path"],
-            embedding_function=embedding_model
+            persist_directory=persist_directory,
+            embedding_function=embedding_model,
         )
-        self.spliter=RecursiveCharacterTextSplitter(#分割文本初始化
-            chunk_size=chroma_config["chunk_size"],
-            chunk_overlap=chroma_config["chunk_overlap"],
-            separators=chroma_config["separators"],
-            length_function=len,
+
+    def get_retriever(self, thread_id: str | None = None):
+        search_kwargs: dict = {"k": chroma_config.get("k", 8)}
+        if thread_id:
+            search_kwargs["filter"] = {"thread_id": thread_id}
+        return self.chroma.as_retriever(search_type="mmr", search_kwargs=search_kwargs)
+
+    def add_design_documents(self, documents: list[Document], *, thread_id: str, document_id: str, filename: str) -> int:
+        chunks, ids = prepare_design_chunks(
+            documents,
+            thread_id=thread_id,
+            document_id=document_id,
+            filename=filename,
+            chunk_size=chroma_config.get("chunk_size", 800),
+            chunk_overlap=chroma_config.get("chunk_overlap", 120),
         )
-    def get_retriever(self):#检索器初始化
-        return self.chroma.as_retriever(
-            search_kwargs={"k":chroma_config["k"]})
-    def load_documents(self,path:str):
-        """
-        从数据文件夹内读取数据文件转为向量库
-        要计算文件的md5去重
-        :return:
-        """
-        def check_md5_hex(md5_hex:str):#检查文件是否已处理过
-            if not os.path.exists(get_abs_path(chroma_config["md5_path"])):
-                #创建文件
-                open(get_abs_path(chroma_config["md5_path"]),"w",encoding="utf-8").close()
-                return False
-            #存在读取文件
-            with open(get_abs_path(chroma_config["md5_path"]),"r",encoding="utf-8") as f:
-                for line in f.readlines():
-                    line = line.strip()
-                    if line==md5_hex:
-                        return True #处理过
-                return False
-        def save_md5_hex(md5_hex:str):#添加文件到已处理文件列表
-            with open(get_abs_path(chroma_config["md5_path"]),"a",encoding="utf-8") as f:
-                f.write(md5_hex+"\n")
+        if chunks:
+            self.chroma.add_documents(chunks, ids=ids)
+        return len(chunks)
 
-        def get_document(read_path:str):#加载文件内容
-            if read_path.endswith(".pdf"):
-                logger.warning("pdf加载成功")
-                return pdf_loader(read_path)
-            if read_path.endswith(".txt"):
-                logger.warning("txt加载成功")
-                return txt_loader(read_path)
+    def search_design_documents(self, query: str, *, thread_id: str | None = None, k: int | None = None) -> list[Document]:
+        limit = k or chroma_config.get("k", 8)
+        queries = build_design_queries(query)
+        per_query = max(2, limit // len(queries) + 1)
+        scoped: list[Document] = []
+        shared: list[Document] = []
+        for retrieval_query in queries:
+            if thread_id:
+                scoped.extend(
+                    self.chroma.similarity_search(
+                        retrieval_query,
+                        k=per_query,
+                        filter={"thread_id": thread_id},
+                    )
+                )
+            shared.extend(
+                self.chroma.similarity_search(
+                    retrieval_query,
+                    k=per_query,
+                    filter={"thread_id": "global"},
+                )
+            )
+        combined: list[Document] = []
+        seen: set[tuple] = set()
+        for document in [*scoped, *shared]:
+            key = (
+                document.metadata.get("document_id"),
+                document.metadata.get("chunk_index"),
+                document.page_content,
+            )
+            if key not in seen:
+                seen.add(key)
+                combined.append(document)
+            if len(combined) >= limit:
+                break
+        return combined
 
-            return []
+    def build_design_context(self, query: str, *, thread_id: str | None = None, k: int | None = None) -> str:
+        return format_design_context(self.search_design_documents(query, thread_id=thread_id, k=k))
 
-        #获取允许的文件路径
-        allowed_files_path:list[str]=listdir_with_allowed_type(
-            get_abs_path(path),
-            tuple(chroma_config["allow_duplicate_file_type"]),
+    def get_session_documents(self, thread_id: str) -> list[Document]:
+        result = self.chroma.get(
+            where={"thread_id": thread_id},
+            include=["documents", "metadatas"],
         )
-        for path in allowed_files_path:
-            # 获取文件的MD5
-            md5_hex=get_file_md5_hex(path)
-            if check_md5_hex(md5_hex):
-                logger.warning(f"文件{path}已处理过，存在知识库了")
-                continue #已处理过
-            # 未处理过，添加到知识库
-            try:
-                documents:list[Document]  = get_document(path)
-                if not documents:
-                    logger.warning(f"文件{path}没有内容，跳过")
-                    continue
-                #文本分割
-                split_documents:list[Document] = self.spliter.split_documents(documents)
-                if not split_documents:
-                    logger.warning(f"分割后{path}没有内容，跳过")
-                    continue
-                #将内容存入知识库
-                self.chroma.add_documents(split_documents)
+        texts = result.get("documents") or []
+        metadatas = result.get("metadatas") or []
+        documents = [
+            Document(page_content=text, metadata=metadata or {})
+            for text, metadata in zip(texts, metadatas)
+            if text
+        ]
+        return sorted(
+            documents,
+            key=lambda item: (
+                str(item.metadata.get("filename", "")),
+                int(item.metadata.get("chunk_index", 0)),
+            ),
+        )
 
-                save_md5_hex(md5_hex)
-            except Exception as e:
-                logger.warning(f"文件{path}处理失败，错误信息：{e}")
+    def build_project_context(
+        self,
+        query: str,
+        *,
+        thread_id: str,
+        max_characters: int | None = None,
+    ) -> str:
+        budget = max_characters or chroma_config.get("build_context_max_characters", 60000)
+        session_documents = self.get_session_documents(thread_id)
+        if not session_documents:
+            return "[开发上下文] strategy=empty files=0 chunks=0 included=0 truncated=false\n未找到当前会话上传资料。"
 
-if __name__ == "__main__":
-    vector=VectorStore()
-    #添加前端开发核心知识库到知识库
-    vector.load_documents("prompts")
-    retriever=vector.get_retriever()
-    results=retriever.invoke("前端开发的核心知识体系")
-    for result in results:
-        print(result.page_content)
-        print(result.metadata)
+        filenames = list(dict.fromkeys(
+            str(item.metadata.get("filename") or item.metadata.get("source") or "未知来源")
+            for item in session_documents
+        ))
+        total_characters = sum(len(item.page_content) for item in session_documents)
+        truncated = total_characters > budget
+        if truncated:
+            relevant = self.search_design_documents(
+                query,
+                thread_id=thread_id,
+                k=min(24, max(8, len(session_documents))),
+            )
+            relevant_keys = {
+                (item.metadata.get("document_id"), item.metadata.get("chunk_index"))
+                for item in relevant
+                if item.metadata.get("thread_id") in {None, thread_id}
+            }
+            prioritized = sorted(
+                session_documents,
+                key=lambda item: (
+                    (item.metadata.get("document_id"), item.metadata.get("chunk_index"))
+                    not in relevant_keys,
+                    str(item.metadata.get("filename", "")),
+                    int(item.metadata.get("chunk_index", 0)),
+                ),
+            )
+        else:
+            prioritized = session_documents
 
+        manifest = "\n".join(f"- {filename}" for filename in filenames)
+        header = (
+            f"[开发上下文] strategy={'relevance_then_full' if truncated else 'full_session'} "
+            f"files={len(filenames)} chunks={len(session_documents)} "
+            f"source_chars={total_characters} truncated={str(truncated).lower()}\n"
+            f"[文件清单]\n{manifest}\n\n[文件内容]\n"
+        )
+        content_budget = max(1000, budget - len(header))
+        content = format_design_context(prioritized, max_characters=content_budget)
+        included = content.count("[资料 ")
+        return header.replace(
+            "\n[文件清单]",
+            f" included={included}\n[文件清单]",
+            1,
+        ) + content
 
-
-
-
-
-
-
-
-
-
-
+    def load_documents(self, path: str, thread_id: str = "global") -> int:
+        total = 0
+        allowed = tuple(f".{item.lstrip('.')}" for item in chroma_config["allow_duplicate_file_type"])
+        for file_path in listdir_with_allowed_type(get_abs_path(path), allowed):
+            extension = Path(file_path).suffix.lower()
+            if extension == ".pdf":
+                documents = pdf_loader(file_path)
+            elif extension == ".docx":
+                documents = word_loader(file_path)
+            elif extension == ".txt":
+                documents = txt_loader(file_path)
+            else:
+                continue
+            document_id = get_file_md5_hex(file_path) or Path(file_path).name
+            total += self.add_design_documents(
+                documents,
+                thread_id=thread_id,
+                document_id=document_id,
+                filename=Path(file_path).name,
+            )
+        return total

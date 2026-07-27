@@ -1,33 +1,24 @@
-from langchain_core.output_parsers import StrOutputParser
-from langchain_core.prompts import PromptTemplate
-from mcp.server.fastmcp import FastMCP
 from typing import Annotated
+
+from mcp.server.fastmcp import FastMCP
 from pydantic import Field
-from app.model.qwen import llm_qwen
+
 from app.rag.vector_store import VectorStore
 
-mcp=FastMCP()
 
-@mcp.tool(name="create_RagSummary",description="创建 RAG 摘要向量库检索文档")
-def create_RagSummary(query:Annotated[str,Field(description="用户问题",example="你好,前端页面有哪些知识体系")]):
-    """创建 RAG 摘要"""
-    models=llm_qwen
-    retriever=VectorStore().get_retriever()     #检索器初始化
-    #提示词模板
-    prompt=PromptTemplate.from_template(
-        "请根据以下文档简洁回答问题：{context}\n问题：{query}"
-    )
-    content=""
-    counter=0
-    for doc in retriever.invoke(query):
-        counter+=1
-        content += f"【参考资料{counter}】:参考资料:{doc.page_content}|参考元数据:{doc.metadata}\n"
-
-    chain=prompt|models|StrOutputParser()
-    return chain.invoke({"context":content,"query":query})
+mcp = FastMCP()
 
 
-if __name__=="__main__":
+@mcp.tool(
+    name="create_RagSummary",
+    description="检索当前会话上传的网页设计资料，并返回带来源的设计上下文。",
+)
+def create_rag_summary(
+    query: Annotated[str, Field(description="用户的网页设计或开发需求")],
+    thread_id: Annotated[str, Field(description="当前会话 ID")] = "global",
+) -> str:
+    return VectorStore().build_design_context(query, thread_id=thread_id)
+
+
+if __name__ == "__main__":
     mcp.run(transport="stdio")
-    # res=create_RagSummary("你好,前端页面有哪些知识体系")
-    # print(res)

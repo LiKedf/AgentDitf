@@ -1,0 +1,71 @@
+前端代码编写规范与架构知识库
+本篇文档旨在规范前端代码的书写习惯、目录结构、状态管理及性能优化方案，确保团队代码的高内聚、低耦合与可维护性。
+
+1. 核心技术栈与规范
+语言基础: 推荐全面拥抱 TypeScript (TS)，利用其静态类型检查在编译阶段规避大量低级错误。
+
+主流框架: React、Vue 3 或 Angular。团队应统一技术栈，避免多框架混用。
+
+代码规范工具:
+
+ESLint: 用于检查 JS/TS 代码的语法与逻辑错误。
+
+Prettier: 用于统一代码格式（缩进、引号、末尾逗号等）。
+
+Stylelint: 规范 CSS/SCSS 样式书写。
+
+Husky + lint-staged: 在 Git Commit 前自动执行代码检查，防止不符合规范的代码被推送到远程仓库。
+
+2. 推荐的项目目录结构
+良好的目录结构是项目可维护性的基石：
+
+Plaintext
+src/
+├── assets/        # 静态资源 (图片, 字体, 全局 CSS/SCSS)
+├── components/    # 跨页面复用的 UI 组件 (如 Button, Modal)
+├── config/        # 全局配置 (环境变量映射, 常量定义)
+├── hooks/         # 自定义 Hooks (React) 或 Composables (Vue3)
+├── layouts/       # 页面布局组件 (侧边栏, 顶部导航)
+├── pages/         # 页面级组件 (或 views 目录)
+├── router/        # 路由配置
+├── services/      # API 请求封装 (Axios 拦截器, 接口定义)
+├── store/         # 全局状态管理 (Redux, Pinia, Zustand)
+├── utils/         # 纯函数工具库 (日期格式化, 正则校验等)
+├── App.vue/.tsx   # 根组件
+└── main.ts        # 项目入口文件
+3. 核心编写原则
+3.1 组件化设计 (Component Design)
+单一职责原则: 一个组件只做一件事情。如果组件过于庞大，应将其拆分为更小的子组件。
+
+展示组件与容器组件分离:
+
+展示组件 (Dumb Components): 只负责接收 props 并渲染 UI，不处理复杂业务逻辑。
+
+容器组件 (Smart Components): 负责处理状态、API 请求和业务逻辑，将数据传递给展示组件。
+
+3.2 状态管理 (State Management)
+局部状态: 仅在单个组件内使用的数据，使用 useState (React) 或 ref/reactive (Vue) 管理。
+
+全局状态: 跨多个独立页面或深层级组件共享的数据（如用户信息、主题色），使用 Redux/Zustand (React) 或 Pinia (Vue)。
+
+服务端状态: 对于 API 请求的数据缓存和同步，推荐使用 React Query、SWR 或 Vue Query，避免将服务端数据塞满全局 Store。
+
+3.3 网络请求与 API 封装
+统一封装 Axios 或 Fetch 请求。
+
+设置统一的请求拦截器（添加 Token）和响应拦截器（全局错误处理、未登录拦截）。
+
+将 API 请求按业务模块集中管理在 services/ 目录下，不要在 UI 组件中硬编码 URL。
+
+4. 性能优化与安全
+路由懒加载: 使用按需加载（如 React 的 React.lazy 或 Vue 的动态 import()）拆分代码包，减少首屏加载时间。
+
+防抖与节流: 在频繁触发的事件（如滚动、窗口调整、实时搜索输入）中使用防抖 (Debounce) 和节流 (Throttle)。
+
+图片优化: 使用 WebP 格式，并对长列表中的图片使用懒加载 (loading="lazy" 或 Intersection Observer API)。
+
+安全性 (XSS 防范):
+
+框架通常会自动转义文本，但要绝对慎用 v-html (Vue) 或 dangerouslySetInnerHTML (React)。
+
+如果必须渲染富文本，必须先使用 DOMPurify 等库进行 XSS 清洗。

@@ -1,64 +1,87 @@
-# 发送命令行指令
-import subprocess
+from __future__ import annotations
+
+import json
 import os
-import sys
-from mcp.server.fastmcp import FastMCP
+import re
+import subprocess
+from pathlib import Path
 from typing import Annotated
+
+from mcp.server.fastmcp import FastMCP
 from pydantic import Field
 
-mcp = FastMCP("Shell Tools")
+
+mcp = FastMCP("Workspace Shell Tools")
+WORKSPACE_ROOT = Path(__file__).resolve().parents[2]
+BLOCKED_PATTERNS = (
+    r"(^|[;&|]\s*)rm\s",
+    r"\bremove-item\b",
+    r"\bdel\s+/[sq]",
+    r"\bformat\s+[a-z]:",
+    r"\bshutdown\b",
+    r"git\s+reset\s+--hard",
+    r"git\s+clean\s+-[a-z]*f",
+)
 
 
-def log_error(msg: str):
-    """
-    重要：将内部日志或报错打印到标准错误 (stderr)。
-    绝对不能用普通的 print()，否则会破坏 MCP 基于 stdout 的 JSON 协议！
-    """
-    print(msg, file=sys.stderr)
+def _resolve_working_directory(value: str) -> Path:
+    path = Path(value) if value else WORKSPACE_ROOT
+    if not path.is_absolute():
+        path = WORKSPACE_ROOT / path
+    path = path.resolve()
+    if not path.is_relative_to(WORKSPACE_ROOT):
+        raise ValueError(f"Working directory must stay inside: {WORKSPACE_ROOT}")
+    if not path.is_dir():
+        raise ValueError(f"Working directory does not exist: {path}")
+    return path
 
 
-@mcp.tool(name="shell", description="执行命令行指令")
-def run_shell(command: Annotated[str, Field(description="命令行指令", examples=["dir -al", "npm run dev"])]) -> str:
+@mcp.tool(name="shell", description="在工作区目录内执行一次性 PowerShell 命令并返回退出码、stdout 和 stderr。")
+def run_shell(
+    command: Annotated[str, Field(description="一次性命令；长期服务请使用 start_project_service")],
+    working_directory: Annotated[str, Field(description="工作区内的执行目录")] = ".",
+    timeout_seconds: Annotated[int, Field(ge=1, le=600, description="命令超时秒数")] = 120,
+) -> str:
+    if any(re.search(pattern, command, flags=re.IGNORECASE) for pattern in BLOCKED_PATTERNS):
+        raise ValueError("Command is blocked by workspace safety policy")
+    cwd = _resolve_working_directory(working_directory)
+    env = os.environ.copy()
+    env.update(
+        {
+            "GIT_TERMINAL_PROMPT": "0",
+            "PYTHONIOENCODING": "utf-8",
+            "NODE_NO_WARNINGS": "1",
+        }
+    )
     try:
-        if "rm" in command:
-            return "错误：安全限制，禁止使用 rm 命令。"
-
-        # 1. 设置环境变量
-        env = os.environ.copy()
-        env["GIT_TERMINAL_PROMPT"] = "0"  # 禁用 Git 凭证输入提示
-        env["PYTHONIOENCODING"] = "utf-8"  # 强制 Python 子进程输出 UTF-8
-        env["NODE_NO_WARNINGS"] = "1"  # 减少 Node.js 无关警告
-
-        # 2. 执行命令 (核心修复区)
-        res = subprocess.run(
-            command,
-            shell=True,
+        completed = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", command],
+            cwd=cwd,
             capture_output=True,
-            timeout=60,  # 超过 60 秒强行终止
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout_seconds,
             env=env,
-            encoding='utf-8',  # 强制要求以 utf-8 解码终端输出
-            errors='replace'  # 遇到无法解码的奇葩字符直接替换为 ?，绝不崩溃报错
+            shell=False,
         )
+        result = {
+            "command": command,
+            "cwd": str(cwd),
+            "exit_code": completed.returncode,
+            "stdout": completed.stdout[-12000:],
+            "stderr": completed.stderr[-12000:],
+        }
+    except subprocess.TimeoutExpired as exc:
+        result = {
+            "command": command,
+            "cwd": str(cwd),
+            "exit_code": None,
+            "timed_out": True,
+            "timeout_seconds": exc.timeout,
+        }
+    return json.dumps(result, ensure_ascii=False, indent=2)
 
-        if res.returncode != 0:
-            # 如果出错但 stderr 为空，返回 stdout 或兜底提示
-            error_output = res.stderr if res.stderr else res.stdout
-            return error_output if error_output else f"命令执行失败，退出码: {res.returncode}"
 
-        # 如果命令成功但没有输出，给 Agent 一个明确的反馈
-        return res.stdout if res.stdout.strip() else "命令执行成功，无输出信息。"
-
-    except subprocess.TimeoutExpired as e:
-        error_msg = f"命令执行超时 (超过 {e.timeout} 秒被强行终止): {command}\n可能是因为命令卡死或需要用户输入。"
-        log_error(error_msg)
-        return error_msg
-    except Exception as e:
-        error_msg = f"执行异常: {str(e)}"
-        log_error(error_msg)
-        return error_msg
-
-
-# 注：移除了没加防护的 run_shell_by_poppen，统一使用高鲁棒性的 run_shell
-
-if __name__ == '__main__':
+if __name__ == "__main__":
     mcp.run(transport="stdio")

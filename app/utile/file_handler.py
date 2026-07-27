@@ -3,6 +3,8 @@ import hashlib
 from langchain_core.documents import Document
 from langchain_community.document_loaders import PyPDFLoader, TextLoader
 
+from app.parser import parse_docx
+
 from app.utile.logger_handler import logger
 
 
@@ -58,3 +60,7 @@ def pdf_loader(filepath: str, passwd=None) -> list[Document]:
 
 def txt_loader(filepath: str) -> list[Document]:
     return TextLoader(filepath, encoding="utf-8").load()
+
+
+def word_loader(filepath: str) -> list[Document]:
+    return parse_docx(filepath)
